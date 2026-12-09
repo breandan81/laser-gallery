@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23123060%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%272.5%27 fill=%27%233ee0d0%27/%3E%3C/svg%3E">
+<title>Laser Gallery Sounds</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0b1a2e; color: #e8f1ff; font: 16px system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: #86a3cc; margin: 0 0 16px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: #86a3cc; margin: 18px 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-width: 760px; }
+  button { background: #1d4e89; color: inherit; border: 0; border-radius: 8px; padding: 14px 10px; font: inherit; }
+  button:active, button.on { background: #2f86e8; }
+  small { display: block; color: #9fb6dc; font-size: 12px; margin-top: 2px; }
+</style>
+</head>
+<body>
+<h1>Laser Gallery sounds</h1>
+<p>Tap to play. "Recorded" sounds come from generated clips; the rest are synthesised live.</p>
+<div id="groups"></div>
+<script src="/static/sound.js?v=13"></script>
+<script>
+'use strict';
+const GROUPS = {
+  'Dog (recorded)': [['laugh', 'Laugh'], ['proud', 'Proud barks'], ['badHoomin', 'Shot the dog']],
+  'Ducks': [['quack', 'Quack (recorded)'], ['squawk', 'Hit squawk'], ['flutter', 'Wing flutter'], ['whistle', 'Falling'], ['land', 'Lands in reeds']],
+  'Shotgun': [['bang', 'Shot'], ['pump', 'Pump reload'], ['empty', 'Out of shells']],
+  'Rounds': [['roundStart', 'Round start'], ['roundClear', 'Round clear'], ['perfect', 'Perfect round'], ['gameOver', 'Game over']],
+  'Saucers': [['pew', 'Ray gun'], ['fizzle', 'Ray gun flat'], ['charged', 'Recharged'], ['ufoArrive', 'Saucer arrives'], ['ufoHit', 'Saucer hit'],
+    ['ufoClang', 'Mothership hit'], ['ufoEscape', 'Escapes with a cow'], ['boom', 'Explosion']],
+  'Zombies': [['peaShot', 'Pea shooter'], ['peaEmpty', 'Hopper empty'], ['peaSplat', 'Pea hits'], ['bonk', 'Head bonk'],
+    ['peaThud', 'Pea lands in grass'], ['groan:walker', 'Walker groan'], ['groan:runner', 'Runner cackle'], ['groan:brute', 'Brute growl'],
+    ['zombieFall:walker', 'Walker falls'], ['zombieFall:runner', 'Runner falls'], ['zombieFall:brute', 'Brute falls'], ['chomp', 'Brains eaten']],
+  'Emu & ghosts': [['emuBoom', 'Emu boom'], ['emuCharge', 'Emu charges'], ['emuKick', 'Emu kicks the screen'], ['emuHurt', 'Emu hit'], ['emuDown', 'Emu down'],
+    ['ghostWail', 'Ghost wail'], ['ghostZap', 'Stream burst'], ['ghostOverheat', 'Pack overheats'], ['ghostSlime', 'Slimed'], ['ghostTrap', 'Ghost trapped']],
+  'Space': [['sixLaser', 'Turret guns'], ['sixEnemyFire', 'Fighter fires'], ['sixBoom:5', 'Fighter explodes'], ['sixClang', 'Armour hit'],
+    ['sixHullHit', 'Hull hit'], ['sixShield', 'Shield absorbs'], ['sixMissile', 'Missile launch'], ['sixMissileWarn', 'Missile warning'],
+    ['sixMineBlast', 'Mine blast'], ['sixNova', 'Nova bomb'], ['sixLaunch', 'Carrier launches'], ['sixHorn', 'Carrier arrives'],
+    ['sixFlyby', 'Fly-by'], ['sixAlarm', 'Hull critical'], ['sixBigBoom', 'Carrier destroyed'], ['sixLost', 'Ship lost']],
+  'Other': [['rustle', 'Dog pops up'], ['hit', 'Bullseye hit'], ['ding', 'Bullseye 9-10'], ['click', 'Button'], ['tick', 'Tick']],
+};
+const root = document.getElementById('groups');
+for (const [title, items] of Object.entries(GROUPS)) {
+  const h = document.createElement('h2'); h.textContent = title; root.append(h);
+  const grid = document.createElement('div'); grid.className = 'grid'; root.append(grid);
+  for (const [key, label] of items) {
+    const b = document.createElement('button'); b.textContent = label;
+    b.addEventListener('click', () => { initAudio(); setTimeout(() => { const [fn, arg] = key.split(':'); sfx[fn](arg); }, audio && Object.keys(samples).length ? 0 : 300); });
+    grid.append(b);
+  }
+}
+// candidate moos, each at normal speed and slowed down
+const LABELS = { a: 'A: one long low moo', b: 'B: short moo 1', c: 'C: short moo 2', d: 'D: short moo 3', e: 'E: short moo 4',
+  f: 'F: long rising moo', g: 'G: alarm bellow', h: 'H: short alarm', i: 'I: short alarm 2' };
+{
+  const h2 = document.createElement('h2'); h2.textContent = 'Cows: which sound like cows?'; root.append(h2);
+  const grid = document.createElement('div'); grid.className = 'grid'; root.append(grid);
+  for (const [c, label] of Object.entries(LABELS)) {
+    for (const [rate, suffix] of [[1, ''], [0.8, ' (deeper)']]) {
+      const b = document.createElement('button'); b.textContent = label + suffix;
+      b.addEventListener('click', () => { initAudio(); setTimeout(() => sfx.cand(c, rate), audio && Object.keys(samples).length ? 0 : 400); });
+      grid.append(b);
+    }
+  }
+}
+const h = document.createElement('h2'); h.textContent = 'Background'; root.append(h);
+const amb = document.createElement('button'); amb.textContent = 'Marsh ambience: off';
+amb.addEventListener('click', () => {
+  initAudio();
+  if (ambience) stopAmbience(); else startAmbience();
+  amb.textContent = 'Marsh ambience: ' + (ambience ? 'on' : 'off'); amb.classList.toggle('on', !!ambience);
+});
+const g = document.createElement('div'); g.className = 'grid'; g.append(amb); root.append(g);
+const mus = document.createElement('button'); mus.textContent = 'Theremin music: off';
+mus.addEventListener('click', () => {
+  initAudio();
+  if (theremin) stopTheremin(); else startTheremin();
+  mus.textContent = 'Theremin music: ' + (theremin ? 'on' : 'off'); mus.classList.toggle('on', !!theremin);
+});
+g.append(mus);
+const spk = document.createElement('button'); spk.textContent = 'Zombie waltz: off';
+spk.addEventListener('click', () => {
+  initAudio();
+  if (spooky) stopSpooky(); else startSpooky();
+  spk.textContent = 'Zombie waltz: ' + (spooky ? 'on' : 'off'); spk.classList.toggle('on', !!spooky);
+});
+g.append(spk);
+const syn = document.createElement('button'); syn.textContent = 'Space synthwave: off';
+syn.addEventListener('click', () => {
+  initAudio();
+  if (synthwave && synthIntensity === 0) setSynthwaveIntensity(1); else if (synthwave) stopSynthwave(); else startSynthwave();
+  syn.textContent = 'Space synthwave: ' + (!synthwave ? 'off' : synthIntensity ? 'on + lead (tap to stop)' : 'on (tap for the lead)'); syn.classList.toggle('on', !!synthwave);
+});
+g.append(syn);
+</script>
+</body>
+</html>

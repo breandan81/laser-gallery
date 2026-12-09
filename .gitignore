@@ -1,0 +1,18 @@
+.venv-*/
+__pycache__/
+config.json
+cal_*.jpg
+probe_results.jsonl
+rec/
+hardware/arlower/firmware/gun/secrets.h
+hardware/arlower/ar-dummy-lower.stl
+hardware/arlower/lower.stl
+hardware/arlower/receiver_top.stl
+hardware/arlower/receiver_bottom.stl
+hardware/arlower/assembly/1_receiver.stl
+
+# kept private: AR trainer lower, its ESP firmware, the boresight laser, the AR range plan
+hardware/arlower/
+hardware/boresight/
+RANGE_PLAN.md
+*.bak*

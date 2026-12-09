@@ -1,0 +1,13 @@
+[Unit]
+Description=Laser Gallery camera + game server
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/AIML/laser-gallery
+# sg: the user manager predates our membership in the video group
+ExecStart=/usr/bin/sg video -c "exec %h/AIML/laser-gallery/.venv-laser-gallery/bin/python server.py"
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

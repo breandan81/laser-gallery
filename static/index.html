@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23123060%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%272.5%27 fill=%27%233ee0d0%27/%3E%3C/svg%3E">
+<title>Laser Gallery</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1a2e; overflow: hidden; cursor: none; }
+  canvas { display: block; position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; }
+  /* a game's full-screen background, on its own layer behind the (transparent) canvas: see backdrop() */
+  #backdrop { display: none; position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; will-change: transform; }
+</style>
+</head>
+<body>
+<img id="backdrop" alt="">
+<canvas id="gl" style="display: none; pointer-events: none;"></canvas> <!-- WebGL, for the 3D game (six.js), under the 2D canvas -->
+<canvas id="c"></canvas>
+<img id="aim" alt="camera view"
+  style="display: none; position: fixed; left: 20vw; top: 17vh; width: 60vw; height: 33.75vw; max-height: 62vh; object-fit: contain; background: #000; border-radius: 8px;">
+<!-- keeps the TV screensaver away; see keepAwake() in game.js. Full-screen, invisible and muted on
+     purpose: Chromium only holds the screen on for a muted video that's >20% of the page and >75% on
+     screen (opacity doesn't count), and a muted video may start without a button press -->
+<video id="awake" src="/static/keepawake.mp4" loop muted autoplay playsinline preload="auto"
+  style="position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; opacity: 0; z-index: -1; pointer-events: none;"></video>
+<script src="/static/sound.js?v=14"></script>
+<script src="/static/dlist.js?v=2"></script>
+<script src="/static/game.js?v=26"></script>
+<script src="/static/marsh.js?v=5"></script>
+<script src="/static/marsh_special.js?v=1"></script>
+<script src="/static/siege.js?v=14"></script>
+<script src="/static/pasture.js?v=1"></script>
+<script src="/static/lawn.js?v=1"></script>
+<script src="/static/six.js?v=1"></script>
+<script type="module" src="/static/three_global.js?v=1"></script>
+</body>
+</html>
