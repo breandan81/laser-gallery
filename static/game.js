@@ -113,6 +113,7 @@ function pressButton(x, y) {
 function shot(x, y, lagMs) {
   resumeAudio();
   if (scene === calScene && calScene.busy()) return;
+  if (scene.aimOffset) { const o = scene.aimOffset(); x += o.x * W; y += o.y * H; } // a scoped gun: where the scope was looking, not the laser
   flashes.push({ x, y, t: performance.now() });
   if (pressButton(x, y)) return;
   if (paused) { paused = null; sfx.click(); return; } // shooting anywhere else resumes
@@ -333,14 +334,15 @@ const aimScene = {
 const menuScene = {
   buttons: () => [
     // two columns of big buttons (easier to hit with the laser): games on the left, the rest on the right
-    btn('Marsh Flight', 0.28, 0.38, 0.38, 0.12, () => go(marshFlight({ round: MARSH_START, bagged: (MARSH_START - 1) * 7 }))),
-    btn('Siege Breaker', 0.28, 0.52, 0.38, 0.12, () => go(siegeBreaker())),
-    btn('Pasture Patrol', 0.28, 0.66, 0.38, 0.12, () => go(pasturePatrol())),
-    btn('Pea Brains', 0.28, 0.8, 0.38, 0.12, () => go(peaBrains())),
-    btn('Check Six', 0.72, 0.38, 0.38, 0.12, () => go(checkSix())),
-    btn('Bullseye', 0.72, 0.52, 0.38, 0.12, () => go(bullseye())),
-    btn('Aim camera', 0.72, 0.66, 0.38, 0.12, () => go(aimScene)),
-    btn('Recalibrate', 0.72, 0.8, 0.38, 0.12, () => go(calScene)),
+    btn('Marsh Flight', 0.28, 0.35, 0.38, 0.11, () => go(marshFlight({ round: MARSH_START, bagged: (MARSH_START - 1) * 7 }))),
+    btn('Siege Breaker', 0.28, 0.475, 0.38, 0.11, () => go(siegeBreaker())),
+    btn('Pasture Patrol', 0.28, 0.6, 0.38, 0.11, () => go(pasturePatrol())),
+    btn('Pea Brains', 0.28, 0.725, 0.38, 0.11, () => go(peaBrains())),
+    btn('Deer Season', 0.28, 0.85, 0.38, 0.11, () => go(huntSetup())),
+    btn('Check Six', 0.72, 0.35, 0.38, 0.11, () => go(checkSix())),
+    btn('Bullseye', 0.72, 0.475, 0.38, 0.11, () => go(bullseye())),
+    btn('Aim camera', 0.72, 0.6, 0.38, 0.11, () => go(aimScene)),
+    btn('Recalibrate', 0.72, 0.725, 0.38, 0.11, () => go(calScene)),
   ],
   draw() {
     text('LASER GALLERY', W / 2, H * 0.13, H * 0.09, C.text, 'center', '800');
@@ -351,7 +353,7 @@ const menuScene = {
     else if (!server.calibrated) status = 'Not calibrated yet: shots won\u2019t register';
     else if (viewChanged()) status = 'Screen size changed since calibration: recalibrate';
     else status = 'Camera ' + Math.round(server.fps) + ' fps' + (server.lagMs ? ' \u00b7 picture lag ' + server.lagMs + ' ms' : '');
-    text(status, W / 2, H * 0.94, H * 0.03, viewChanged() || !server.camera || !server.calibrated ? C.warn : C.dim);
+    text(status, W / 2, H * 0.955, H * 0.028, viewChanged() || !server.camera || !server.calibrated ? C.warn : C.dim);
   },
 };
 

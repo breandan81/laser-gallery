@@ -19,3 +19,20 @@ Keep red/orange out of the game art: detection looks for pixels suddenly redder 
 
 - Browser tests run against a camera-less local copy so they never touch the TV:
   `tests/local_server.sh &` then e.g. `node tests/dog_test.cjs http://localhost:8462/`
+
+## Deer Season
+
+Shot-placement and identification practice (`static/hunt.js`). Whitetail bucks, does, button, shed
+and spike bucks, fallow, axis and hogs, in good and bad positions; every shot is judged miss, injured
+or kill from the anatomy along the bullet's path, with drop, flight time and penetration for a
+.30-30 or a .270 (`static/hunt_model.js`). On an antlerless hunt, spikes and bucks are to be let go.
+
+- **Scope offset:** Sight in the scope, hold on the crosshair, shoot ten. The average gap is kept in
+  the TV's browser and only applied in this game. Redo it if the gun, scope, laser or distance changes.
+- **Scale:** `HUNT.distIn` (gun to screen, 132 in) and `HUNT.screenIn` (picture width, 96 in) at the
+  top of `hunt.js` set the true size of things. Change them if yours differ.
+- **Art:** `art/hunt_art.py` makes the poses, `art/make_hunt.py` cuts them out and lines every deer up
+  with the buck. `tests/hunt_rigs.cjs` draws the anatomy over each one to check by eye.
+- **Tests:** `tests/hunt_model_test.cjs` (no browser), `tests/hunt_test.cjs`.
+
+The numbers are rounded, for average animals: practice, not a promise about a real shot.

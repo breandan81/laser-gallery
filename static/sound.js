@@ -541,6 +541,22 @@ const sfx = {
     tone(150, 50, 0.16, 'sine', 0.5);
     burst({ dur: 0.6, vol: 0.08, type: 'bandpass', f0: 1200, f1: 400, q: 0.7, attack: 0.04, delay: 0.06 }); // room
   },
+  rifle: (kind) => { // Deer Season: the .270 cracks, the .30-30 is lower and rounder; both roll off the trees
+    const k = kind === '270' ? 1.25 : 0.85;
+    burst({ dur: 0.04, vol: 1, type: 'highpass', f0: 2600 * k });
+    burst({ dur: 0.35, vol: 1, type: 'lowpass', f0: 3000 * k, f1: 160 });
+    tone(120 * k, 38, 0.3, 'sine', 0.6);
+    burst({ dur: 1.8, vol: 0.16, type: 'lowpass', f0: 900, f1: 180, attack: 0.08, delay: 0.12 });
+    burst({ dur: 1.4, vol: 0.07, type: 'lowpass', f0: 600, f1: 150, attack: 0.1, delay: 0.75 });
+  },
+  huntCycle: (kind) => { // lever or bolt
+    const clack = (f, d, v) => burst({ dur: 0.05, vol: v, type: 'bandpass', f0: f, f1: f * 0.8, q: 5, delay: d });
+    if (kind === '270') { clack(2200, 0, 0.35); clack(1500, 0.16, 0.4); clack(1700, 0.42, 0.4); clack(2600, 0.56, 0.4); }
+    else { clack(1100, 0, 0.5); clack(1600, 0.2, 0.5); }
+  },
+  huntThump: () => { burst({ dur: 0.12, vol: 0.7, type: 'lowpass', f0: 420, f1: 90 }); tone(110, 60, 0.12, 'sine', 0.35); }, // the hit, heard back at the gun
+  huntDirt: () => burst({ dur: 0.16, vol: 0.25, type: 'bandpass', f0: 900, f1: 300, q: 0.8 }),
+  huntSnort: () => { burst({ dur: 0.32, vol: 0.4, type: 'bandpass', f0: 2600, f1: 1500, q: 1.4, attack: 0.02 }); },
   reload: (delay) => { // mag out, mag slapped in, slide racked
     const d0 = delay || 0;
     const clack = (f, d, v) => burst({ dur: 0.05, vol: v, type: 'bandpass', f0: f, f1: f * 0.8, q: 5, delay: d0 + d });
