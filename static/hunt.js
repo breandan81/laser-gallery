@@ -160,7 +160,7 @@ function huntSightIn() {
 function deerSeason() {
   const rand = (a, b) => a + Math.random() * (b - a);
   const rifleKey = huntPrefs.rifle, rifle = HUNT_RIFLES[rifleKey], zoom = huntPrefs.zoom, game = HUNT_GAMES[huntPrefs.game];
-  let phase = 'loading', phaseT = 0, last = 0, n = 0, a = null, bg = HUNT.bgs[0], shots = [], timers = [];
+  let phase = 'loading', phaseT = 0, last = 0, n = 0, a = null, bg = HUNT.bgs[0], shots = [], timers = [], note = null;
   const log = []; // one an animal: {result, species, pose, yd, shots, off}
   const soon = (ms, fn) => timers.push({ at: phaseT + ms / 1000, fn });
   const setPhase = (p) => { phase = p; phaseT = 0; timers = []; };
@@ -234,6 +234,23 @@ function deerSeason() {
     if (shots.length && !legal()) sfx.gameOver();
     else if (best === 'kill' && shots.length === 1) sfx.ding(); else if (best === 'injured') sfx.hurt();
     setPhase('review');
+  }
+
+  // the Let it go button: a wrong animal goes straight to the next one; one you could have taken gets the usual screen
+  function letGo() {
+    if (phase !== 'watch' || shots.length) return;
+    const right = !legal(), what = kindOf().name.toLowerCase();
+    finish();
+    if (right) { note = { text: `Right, that was a ${what}`, t: performance.now() }; next(); }
+  }
+  function drawNote() {
+    if (!note) return;
+    const age = performance.now() - note.t;
+    if (age > 3000) { note = null; return; }
+    ctx.globalAlpha = Math.min(1, (3000 - age) / 400);
+    panel(W * 0.3, H * 0.12, W * 0.4, H * 0.085);
+    text(note.text, W / 2, H * 0.163, H * 0.04, TONE.kill, 'center', '800');
+    ctx.globalAlpha = 1;
   }
 
   // where a sprite pixel is on screen, and back
@@ -407,6 +424,7 @@ function deerSeason() {
     aimOffset: huntOffset,
     enter() { last = 0; huntLoad(new Set(game.mix)); },
     buttons() {
+      if (phase === 'watch' && !shots.length) return [btn('Let it go', 0.88, 0.09, 0.2, 0.11, letGo)];
       if (phase === 'review') return [btn(n >= HUNT.count ? 'Results' : 'Next', 0.5, 0.91, 0.24, 0.11, next)];
       if (phase === 'over') return [btn('Hunt again', 0.37, 0.82, 0.22, 0.11, () => go(deerSeason())), btn('Change setup', 0.63, 0.82, 0.22, 0.11, () => go(huntSetup()))];
       return [];
@@ -419,12 +437,12 @@ function deerSeason() {
       backdrop(huntArt[bg.img].src);
       if (phase === 'loading') { text('Loading\u2026', W / 2, H * 0.45, H * 0.05, C.text, 'center', '800'); return; }
       if (phase === 'review') { drawReview(); return; }
-      if (phase === 'over') { drawOver(); return; }
+      if (phase === 'over') { drawOver(); drawNote(); return; }
       const fade = a.prev && a.state !== 'run' ? Math.min(1, a.prevT / 0.18) : 1;
       if (fade < 1) drawSprite(a.prev, a.x, 0, 1 - fade * fade);
       drawSprite(a.pose, a.x, a.hop, Math.max(0.05, fade));
       if (!a.passedGood && a.state === 'calm' && a.stepT > 1.5 && rigOf(a.pose).shot === 'good') a.passedGood = true;
-      drawGlass(); drawHud();
+      drawGlass(); drawHud(); drawNote();
     },
     debug: () => ({ phase, n, bg: bg.img, shots: shots.map((s) => ({ result: s.result, id: s.id, pose: s.pose, off: s.off, hit: s.hit, path: s.path, lead: s.lead })), log,
       a: a && { species: a.species, legal: legal(), pose: a.pose, state: a.state, yd: a.yd, x: a.x, dir: a.dir, inch: inch(a.yd) } }),

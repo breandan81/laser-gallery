@@ -99,6 +99,28 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
     check('one that walks away unshot is let go', s && s.log[s.log.length - 1].result === 'pass');
   };
 
+  const letgo = async () => { // the Let it go button, shot like any other
+    const page = await open();
+    await page.hunt({ game: 'antlerless' });
+    const press = () => page.evaluate(() => { const b = buttonsOf(scene).find((b) => b.label === 'Let it go'); if (b) shot(b.cx * W, b.cy * H, 0); return !!b; });
+    await page.evaluate(() => scene._set({ species: 'spike', pose: 'broadside', yd: 70, dir: 1 }));
+    const had = await press(); await sleep(150);
+    let s = await page.st();
+    await page.screenshot({ path: out + '/hunt_letgo.png' });
+    check('letting a spike go brings the next animal straight on', had && s.phase === 'watch' && s.n === 2 && s.log[0].result === 'pass' && !s.log[0].legal && !s.shots.length, `${s.phase} ${s.n}`);
+    await page.evaluate(() => scene._set({ species: 'doe', pose: 'broadside', yd: 70, dir: 1 }));
+    await press(); await sleep(100); s = await page.st();
+    check('letting a doe go shows what you passed on', s.phase === 'review' && s.log[1].result === 'pass' && s.log[1].legal);
+    await page.evaluate(() => buttonsOf(scene)[0].action());
+    await page.evaluate(() => { scene._set({ species: 'doe', pose: 'broadside', yd: 70, dir: 1 }); }); await sleep(250);
+    await page.evaluate(() => { const [x, y] = scene._at(20, 400); shot(x, y, 0); });
+    check('no letting go once you have shot', !(await press()));
+    await page.evaluate(() => { go(deerSeason()); }); await page.until((s) => s.phase === 'watch', 5000);
+    for (let i = 0; i < 10; i++) { await page.evaluate(() => scene._set({ species: 'spike', pose: 'broadside' })); await press(); }
+    s = await page.st();
+    check('letting the tenth go ends the hunt', s.phase === 'over' && s.log.length === 10, `${s.phase} ${s.log.length}`);
+  };
+
   const looks = async () => { // pictures of every animal through the binoculars, and a running shot
     const page = await open();
     await page.hunt({ zoom: 3, game: 'all' });
@@ -137,7 +159,7 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
     check('ten animals, then the results', s && s.log.length === 10 && s.log.every((l) => (l.legal ? l.result === 'kill' : l.result === 'pass')), s && s.log.map((l) => l.species + ':' + l.result).join(' '));
   };
 
-  await Promise.all([sight(), shots(), kinds(), looks(), whole()]);
+  await Promise.all([sight(), shots(), kinds(), letgo(), looks(), whole()]);
   check('no page errors', !errors.length, errors.slice(0, 5).join(' | '));
   await browser.close();
   console.log(results.every(Boolean) ? 'all passed' : results.filter((r) => !r).length + ' failed');
