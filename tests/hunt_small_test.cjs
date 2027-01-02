@@ -55,8 +55,31 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
   const scope = async () => {
     const page = await open();
     const r = await page.evaluate(() => { Object.assign(huntScope, { x: 0, y: -0.05, set: true, on: true }); go(smallSetup());
-      const on = scene.aimOffset().y; buttonsOf(scene).find((b) => b.label.startsWith('Gun')).action(); const off = scene.aimOffset().y; return { on, off, deer: huntOffset().y }; });
+      const on = scene.aimOffset().y; buttonsOf(scene).find((b) => b.label.startsWith('Aim')).action(); const off = scene.aimOffset().y; return { on, off, deer: huntOffset().y }; });
     check('plain laser here leaves the deer scope alone', r.on === -0.05 && r.off === 0 && r.deer === -0.05, JSON.stringify(r));
+  };
+  const swarm = async () => {
+    const page = await open();
+    await page.evaluate(() => { Object.assign(huntScope, { x: 0, y: -0.05, set: true, on: true }); go(smallSetup()); buttonsOf(scene).find((b) => b.label.startsWith('Gun')).action(); });
+    await sleep(80); await page.screenshot({ path: out + '/small_mg_setup.png' });
+    await page.evaluate(() => buttonsOf(scene).find((b) => b.label === 'Start').action());
+    let s = await page.until((s) => s.phase === 'play', 8000);
+    check('machine gun: starts with several at once', s && s.herd.length >= 3);
+    // a gun that only flashes: one pull, a burst of four
+    await page.evaluate(() => shot(W / 2, H * 0.2, 0)); await sleep(700);
+    s = await page.evaluate(() => scene.debug());
+    check('one flash fires a burst of four', s.fired === 4, s.fired);
+    // a laser held on, 30 frames a second, through the scope
+    await page.evaluate(() => { const f = scene.debug().fired; window.t0 = performance.now(); window.f0 = f; window.hold = setInterval(() => { if (scene.debug().phase !== 'play') return; const h = scene.debug().herd.filter((a) => a.state !== 'down' && a.x > 0.05 * W && a.x < 0.95 * W); const a = h[0] || { x: W / 2, y: H * 0.2 }; beam(a.x, a.y - scene.aimOffset().y * H, 0); }, 33); });
+    await sleep(6000); await page.screenshot({ path: out + '/small_mg.png' });
+    const r = await page.evaluate(() => ({ per: (scene.debug().fired - window.f0) / ((performance.now() - window.t0) / 1000), s: scene.debug() }));
+    check('held on, it fires 7 to 11.5 rounds a second', r.per > 7 && r.per < 11.5, r.per.toFixed(1));
+    check('and brings them down, aimed through the scope', r.s.got >= 5, `${r.s.got} in 6 s`);
+    await page.evaluate(() => { clearInterval(window.hold); scene._left(0.3); });
+    s = await page.until((s) => s.phase === 'over', 3000); await sleep(100);
+    await page.screenshot({ path: out + '/small_mg_over.png' });
+    check('time runs out and the best is kept', s && await page.evaluate(() => JSON.parse(localStorage.getItem('hunt.prefs')).smallBest[6] === scene.debug().got));
+    check('and firing has stopped', await page.evaluate(() => { const f = scene.debug().fired; shot(W / 2, H / 3, 0); beam(W / 2, H / 3, 0); return scene.debug().fired === f; }));
   };
   const round = async (seed) => { // a whole round, shooting real visits where they happen
     const page = await open();
@@ -75,7 +98,7 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
     if (!seed) { await sleep(100); await page.screenshot({ path: out + '/small_over.png' }); }
     check('a whole round plays through to the results', s.phase === 'over' && s.log.length === 10 && s.log.filter((l) => l === 'clean').length >= 8, s.log.join(' '));
   };
-  await Promise.all([aim(), other(), scope(), round(0), round(1)]);
+  await Promise.all([aim(), other(), scope(), swarm(), round(0), round(1)]);
   check('no page errors', !errors.length, errors.slice(0, 4).join(' | '));
   await browser.close();
   console.log(results.every(Boolean) ? 'all passed' : results.filter((r) => !r).length + ' failed');

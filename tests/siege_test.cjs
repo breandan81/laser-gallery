@@ -11,17 +11,43 @@ const check = (name, ok, info) => { results.push(ok); console.log((ok ? 'ok   ' 
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new' });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 960, height: 540 });
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url);
-  await sleep(1500);
-  while ((await page.evaluate(() => (go(siegeBreaker()), scene.debug().loaded))) < 7) await sleep(300); // all actors loaded
-  const st = () => page.evaluate(() => scene.debug());
-  const fire = (x, y) => page.evaluate((x, y) => shot(x, y, 0), x, y);
+  const open = async () => {
+    const page = await (await browser.createBrowserContext()).newPage();
+    await page.setViewport({ width: 960, height: 540 });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await sleep(1500);
+    while ((await page.evaluate(() => (go(siegeBreaker()), scene.debug().loaded))) < 7) await sleep(300); // all actors loaded
+    return { page, st: () => page.evaluate(() => scene.debug()), fire: (x, y) => page.evaluate((x, y) => shot(x, y, 0), x, y) };
+  };
   // aim on the figure's centre line, v of the way down from the top of its head
   const centre = (e, v) => [e.ax, e.feetY - e.standH * (1 - (v == null ? 0.35 : v))];
+  // the later stages (beach, kitchen, garage, marina + the boss again): play each through, shooting
+  // whatever thug is up (and the boss), never a hostage
+  const playStage = async ({ page, st, fire }, n) => {
+    await page.evaluate((n) => { scene._skipTo(n); scene._lives(99); }, n);
+    while ((await st()).phase !== 'fight') await sleep(100);
+    let s;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 90000) {
+      s = await st();
+      if (s.phase !== 'fight') break;
+      if (s.weapon === 'pistol' && s.mag === 0) await fire(0.88 * 960, 0.93 * 540);
+      const e = s.ents.find((e) => (e.kind === 'thug' || e.kind === 'boss') && (e.state === 'aim' || e.state === 'fire' || e.state === 'up'))
+        || s.ents.find((e) => e.kind === 'boss' && e.state !== 'down');
+      if (e) await fire(...centre(e, e.kind === 'boss' ? 0.4 : 0.25));
+      await sleep(e ? 120 : 80);
+    }
+    if (n === 4) await page.screenshot({ path: out + '/siege_kitchen.png' });
+    s = await st();
+    check('stage ' + (n + 1) + ' can be cleared', n < 6 ? s.phase === 'clear' : s.phase === 'clear' || s.phase === 'win',
+      'phase ' + s.phase + ' kills ' + s.kills + ' lives ' + s.lives);
+    return s;
+  };
+  // the beach, kitchen and garage each get a window of their own, alongside the rest
+  const others = Promise.all([3, 4, 5].map(async (n) => playStage(await open(), n)));
+  const { page, st, fire } = await open();
   while ((await st()).phase !== 'fight') await sleep(100);
   await sleep(2500);
   await page.screenshot({ path: out + '/siege_lobby.png' });
@@ -117,26 +143,7 @@ const check = (name, ok, info) => { results.push(ok); console.log((ok ? 'ok   ' 
   s = await st();
   check('the boss goes down', !s.ents.some((e) => e.kind === 'boss'), 'phase ' + s.phase + ' lives ' + s.lives);
 
-  // the later stages (beach, kitchen, garage, marina + the boss again): play each through, shooting
-  // whatever thug is up (and the boss), never a hostage
-  for (const n of [3, 4, 5, 6]) {
-    await page.evaluate((n) => { scene._skipTo(n); scene._lives(99); }, n);
-    while ((await st()).phase !== 'fight') await sleep(100);
-    const t0 = Date.now();
-    while (Date.now() - t0 < 90000) {
-      s = await st();
-      if (s.phase !== 'fight') break;
-      if (s.weapon === 'pistol' && s.mag === 0) await fire(0.88 * 960, 0.93 * 540);
-      const e = s.ents.find((e) => (e.kind === 'thug' || e.kind === 'boss') && (e.state === 'aim' || e.state === 'fire' || e.state === 'up'))
-        || s.ents.find((e) => e.kind === 'boss' && e.state !== 'down');
-      if (e) await fire(...centre(e, e.kind === 'boss' ? 0.4 : 0.25));
-      await sleep(e ? 120 : 80);
-    }
-    if (n === 4) await page.screenshot({ path: out + '/siege_kitchen.png' });
-    s = await st();
-    check('stage ' + (n + 1) + ' can be cleared', n < 6 ? s.phase === 'clear' : s.phase === 'clear' || s.phase === 'win',
-      'phase ' + s.phase + ' kills ' + s.kills + ' lives ' + s.lives);
-  }
+  s = await playStage({ page, st, fire }, 6);
   for (let i = 0; i < 60 && s.phase !== 'win'; i++) { await sleep(100); s = await st(); }
   check('the marina boss wins the game', s.phase === 'win', 'phase ' + s.phase);
   // game over on a later stage offers Continue from there
@@ -156,7 +163,8 @@ const check = (name, ok, info) => { results.push(ok); console.log((ok ? 'ok   ' 
   await page.evaluate(() => { scene._lives(8); scene._skipTo(6); });
   await sleep(3500);
   await page.screenshot({ path: out + '/siege_hearts.png' });
+  await others;
   check('no page errors', !errors.length, errors.join(' | '));
   await browser.close();
   process.exit(results.every(Boolean) ? 0 : 1);
-})();
+})().catch((e) => { console.log('FAIL', e.stack); process.exit(1); });

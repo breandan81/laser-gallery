@@ -36,7 +36,7 @@ or kill from the anatomy along the bullet's path, with drop, flight time and pen
 - **Tests:** `tests/hunt_model_test.cjs` (no browser), `tests/hunt_test.cjs`.
 
 **Small Game** (`static/hunt_small.js`, own menu button) is the quick version for kids: rabbits and
-squirrels with a .22, head or chest counts. Its own setting says whether to use the scope offset.
+squirrels with a .22, head or chest counts, plus a one-minute machine gun mode (hold the laser on). Its own setting says whether to use the scope offset.
 Test: `tests/hunt_small_test.cjs`.
 
 The numbers are rounded, for average animals: practice, not a promise about a real shot.

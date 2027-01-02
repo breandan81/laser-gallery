@@ -124,6 +124,7 @@ function shot(x, y, lagMs) {
 // second). Only a game with a held-fire weapon cares (Siege Breaker's machine gun); never buttons.
 function beam(x, y, lagMs) {
   if (paused || !scene.beam || (scene === calScene)) return;
+  if (scene.aimOffset) { const o = scene.aimOffset(); x += o.x * W; y += o.y * H; }
   scene.beam(x, y, lagMs || 0);
 }
 
