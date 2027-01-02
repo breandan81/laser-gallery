@@ -2,6 +2,8 @@
 """Generate the raw poses for Deer Season with xAI (art/raw/hunt/), in parallel.
   python art/hunt_art.py [name ...]      (default: everything not generated yet)
 Every pose is an edit of the one broadside buck or boar (art/edit.py), so it stays the same animal.
+The small game (rabbit_*, squirrel_*, bg_small) was made one picture at a time with gen.py and
+edit.py in the same way: a sitting animal, then its other poses as edits of it.
 make_hunt.py keys and sizes them; static/hunt_model.js says where the anatomy sits in each."""
 import pathlib
 import sys

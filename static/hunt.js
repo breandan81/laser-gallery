@@ -106,7 +106,8 @@ function huntAverage(hits, target) { // hits, target in screen px -> {x, y (frac
   for (const a of used) for (const b of used) group = Math.max(group, Math.hypot(a.x - b.x, a.y - b.y));
   return { x: (target.x - ax) / W, y: (target.y - ay) / H, used, group: group / huntInX(), at: { x: ax, y: ay } };
 }
-function huntSightIn() {
+function huntSightIn(back) { // back: the screen to return to
+  const leave = () => go((back || huntSetup)());
   let hits = [], checks = [], result = null; // hits kept as fractions, so a resize can't bend them
   const target = () => ({ x: W / 2, y: H * 0.45 });
   const px = (list) => list.map((h) => ({ x: h.x * W, y: h.y * H }));
@@ -116,9 +117,9 @@ function huntSightIn() {
     buttons() {
       if (result) return [btn('Save', 0.28, 0.9, 0.2, 0.1, () => {
         Object.assign(huntScope, { x: result.x, y: result.y, group: result.group, set: true, on: true });
-        huntStore.set('hunt.scope', huntScope); go(huntSetup()); say('Scope sighted in');
-      }), btn('Shoot again', 0.5, 0.9, 0.2, 0.1, () => go(huntSightIn())), btn('Cancel', 0.72, 0.9, 0.2, 0.1, () => go(huntSetup()))];
-      return [btn('Cancel', 0.88, 0.9, 0.16, 0.1, () => go(huntSetup()))].concat(hits.length >= 5 ? [btn('That\u2019s enough', 0.12, 0.9, 0.18, 0.1, finish)] : []);
+        huntStore.set('hunt.scope', huntScope); leave(); say('Scope sighted in');
+      }), btn('Shoot again', 0.5, 0.9, 0.2, 0.1, () => go(huntSightIn(back))), btn('Cancel', 0.72, 0.9, 0.2, 0.1, leave)];
+      return [btn('Cancel', 0.88, 0.9, 0.16, 0.1, leave)].concat(hits.length >= 5 ? [btn('That\u2019s enough', 0.12, 0.9, 0.18, 0.1, finish)] : []);
     },
     shot(x, y) {
       if (result) { checks.push({ x: x / W, y: y / H }); if (checks.length > 10) checks.shift(); sfx.hit(); return; }

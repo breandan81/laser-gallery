@@ -19,6 +19,7 @@ SCALE = 0.72
 SRC = {'deer_broadside': 'deer_broadside-1', 'hog_broadside': 'hog_broadside-2'}
 DEER = 'broadside quarter_away quarter_to facing away graze alert walk bedded run down'.split()
 HOG = 'broadside quarter_away quarter_to facing away root walk run down'.split()
+SMALL = {'rabbit': 'sit feed stand run down'.split(), 'squirrel': 'sit ground climb run down'.split()}
 KINDS = ['doe', 'button', 'shed', 'spike', 'fallow', 'axis']   # drawn from the buck, pose for pose
 
 
@@ -72,7 +73,7 @@ def fit(buck, other):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    names = [f'{a}_{p}' for a in ['deer'] + KINDS for p in DEER] + [f'hog_{p}' for p in HOG]
+    names = [f'{a}_{p}' for a in ['deer'] + KINDS for p in DEER] + [f'hog_{p}' for p in HOG] + [f'{k}_{p}' for k, ps in SMALL.items() for p in ps]
     with ThreadPoolExecutor(6) as ex:
         masks = dict(ex.map(one, names))
         jobs = [(k, p) for k in KINDS for p in DEER]
@@ -86,5 +87,5 @@ if __name__ == '__main__':
         "// Written by art/make_hunt.py: where the buck's sprite sits on each other deer's, pose by pose.\n"
         "// A point p on the buck is at p * k + (dx, dy): [k, dx, dy].\n'use strict';\nconst HUNT_PLACE = {\n"
         + '\n'.join(lines) + "\n};\nif (typeof module !== 'undefined') module.exports = { HUNT_PLACE };\n")
-    for out, src in (('bg_woods', 'bg_woods-2'), ('bg_field', 'bg_field-1')):
+    for out, src in (('bg_woods', 'bg_woods-2'), ('bg_field', 'bg_field-1'), ('bg_small', 'bg_small-1')):
         cv2.imwrite(str(OUT / f'{out}.jpg'), cv2.imread(str(RAW / f'{src}.jpg')), [cv2.IMWRITE_JPEG_QUALITY, 88])

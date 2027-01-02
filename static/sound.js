@@ -554,6 +554,12 @@ const sfx = {
     if (kind === '270') { clack(2200, 0, 0.35); clack(1500, 0.16, 0.4); clack(1700, 0.42, 0.4); clack(2600, 0.56, 0.4); }
     else { clack(1100, 0, 0.5); clack(1600, 0.2, 0.5); }
   },
+  rimfire: () => { // Small Game's .22: a light snap
+    burst({ dur: 0.03, vol: 0.8, type: 'highpass', f0: 3600 });
+    burst({ dur: 0.14, vol: 0.6, type: 'lowpass', f0: 3800, f1: 500 });
+    burst({ dur: 0.6, vol: 0.06, type: 'lowpass', f0: 1400, f1: 300, attack: 0.05, delay: 0.08 });
+  },
+  squirrel: () => { for (let i = 0; i < 5; i++) burst({ dur: 0.045, vol: 0.16, type: 'bandpass', f0: 2900, f1: 1900, q: 5, delay: i * 0.11 }); },
   huntThump: () => { burst({ dur: 0.12, vol: 0.7, type: 'lowpass', f0: 420, f1: 90 }); tone(110, 60, 0.12, 'sine', 0.35); }, // the hit, heard back at the gun
   huntDirt: () => burst({ dur: 0.16, vol: 0.25, type: 'bandpass', f0: 900, f1: 300, q: 0.8 }),
   huntSnort: () => { burst({ dur: 0.32, vol: 0.4, type: 'bandpass', f0: 2600, f1: 1500, q: 1.4, attack: 0.02 }); },

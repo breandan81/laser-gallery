@@ -343,6 +343,7 @@ const menuScene = {
     btn('Bullseye', 0.72, 0.475, 0.38, 0.11, () => go(bullseye())),
     btn('Aim camera', 0.72, 0.6, 0.38, 0.11, () => go(aimScene)),
     btn('Recalibrate', 0.72, 0.725, 0.38, 0.11, () => go(calScene)),
+    btn('Small Game', 0.72, 0.85, 0.38, 0.11, () => go(smallSetup())),
   ],
   draw() {
     text('LASER GALLERY', W / 2, H * 0.13, H * 0.09, C.text, 'center', '800');
