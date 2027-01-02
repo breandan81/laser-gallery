@@ -209,9 +209,30 @@ function deerSeason() {
   function bolt() {
     if (a.state === 'run' || a.state === 'down') return;
     a.state = 'run'; setPose('run');
-    a.vx = a.dir * (a.species === 'hog' ? 14 : 18) * HUNT.mph * inch(a.yd);
+    a.vx = a.dir * (a.species === 'hog' ? 14 : 18) * (a.pace || 1) * HUNT.mph * inch(a.yd);
   }
-  function drop() { a.state = 'down'; setPose('down'); a.vx = 0; }
+  function drop() { a.state = 'down'; setPose('down'); a.vx = 0; a.fell = (a.fell || 0) + 1; }
+  function die() { drop(); a.alive = false; soon(2500, finish); } // (long enough to wonder whether it needs another)
+  // down but alive: stunned, it gets up again after a few seconds; with its back broken it can't
+  function fall(id) {
+    drop(); a.alive = true; a.upIn = id === 'stunned' ? rand(4, 6.5) : 8;
+    const mine = a.fell;
+    soon(a.upIn * 1000, () => {
+      if (!a.alive || a.fell !== mine) return;
+      if (id !== 'stunned') { finish(); return; }
+      a.alive = false; a.state = 'calm'; limp(0.6); bolt(); // groggy
+    });
+  }
+  function limp(k) { // a broken leg or shoulder: slower from now on
+    const was = a.pace || 1; a.pace = Math.min(was, k);
+    if (a.state === 'run') a.vx *= a.pace / was;
+  }
+  // one that is down but alive kicks now and then, more as it comes round: how far it is tipped, in radians
+  function kick() {
+    if (!a.alive) return 0;
+    const t = a.prevT, on = Math.sin(t * 2.6) > 0.2 - 0.9 * t / a.upIn;
+    return on ? 0.022 * Math.sin(t * 17) : 0;
+  }
 
   function update(dt, now) {
     phaseT += dt;
@@ -224,7 +245,7 @@ function deerSeason() {
     a.x += a.vx * dt;
     a.hop = a.pose === 'run' ? Math.abs(Math.sin(a.t * 8)) * 7 * inch(a.yd) : a.pose === 'walk' ? Math.abs(Math.sin(a.t * 5)) * 0.5 * inch(a.yd) : 0;
     if (a.state === 'calm' && a.plan[a.step] && a.stepT > a.plan[a.step][1]) advance();
-    a.hist.push({ t: now, x: a.x, hop: a.hop, pose: a.pose, vx: a.vx, live: a.state !== 'down' });
+    a.hist.push({ t: now, x: a.x, hop: a.hop, pose: a.pose, vx: a.vx, live: a.state !== 'down' || !!a.alive });
     if (a.hist.length > 90) a.hist.shift();
     if (phase === 'watch' && gone()) finish();
   }
@@ -278,13 +299,15 @@ function deerSeason() {
     const heard = 1000 * (b.t + a.yd * 3 / 1125); // the hit's sound comes back at the speed of sound
     later(heard, r.result === 'miss' ? sfx.huntDirt : sfx.huntThump);
     soon(1000 * b.t, () => {
-      if (a.state === 'down') return;
-      if (r.drops) { drop(); soon(1500, finish); return; }
+      if (a.state === 'down') { if (a.alive && r.result === 'kill') die(); return; }
+      if (r.id === 'stunned' || r.id === 'lumbar') { fall(r.id); return; }
+      if (r.drops) { die(); return; }
+      if (r.id === 'shoulder' || r.id === 'leg') limp(0.5);
       if (r.result === 'miss' && a.state === 'calm' && Math.random() < 0.3) { // didn't know where it came from
         a.plan = [[a.species !== 'hog' ? 'alert' : 'broadside', rand(1.5, 3)], ['walk', 99]]; a.step = -1; advance(); return;
       }
       if (a.state === 'calm') { if (a.species !== 'hog') sfx.huntSnort(); bolt(); }
-      if (r.result === 'kill') soon(rand(900, 1500), () => { if (a.state !== 'down') { drop(); soon(1500, finish); } }); // a death run, cut short to stay in the picture
+      if (r.result === 'kill') soon(rand(900, 1500), () => { if (a.state !== 'down' || a.alive) die(); }); // a death run, cut short to stay in the picture
     });
   }
 
@@ -293,8 +316,9 @@ function deerSeason() {
     const p = place(pose, x, hop);
     ctx.save();
     ctx.globalAlpha = alpha; ctx.imageSmoothingQuality = 'high';
-    ctx.translate(x, p.top); ctx.scale(a.dir * p.k, p.k);
-    ctx.drawImage(p.im, -p.rig.c[0], 0);
+    ctx.translate(x, p.top + p.im.naturalHeight * p.k); ctx.scale(a.dir * p.k, p.k);
+    if (pose === 'down') ctx.rotate(kick());
+    ctx.drawImage(p.im, -p.rig.c[0], -p.im.naturalHeight);
     ctx.restore();
   }
   // the binoculars: the animal's front end, big enough to tell what it is
@@ -306,6 +330,7 @@ function deerSeason() {
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = bg.img === 'bg_field' ? '#4a4238' : '#4c5040'; ctx.fill(); ctx.clip();
     ctx.translate(cx, cy); ctx.scale(a.dir * k, k);
+    if (a.pose === 'down') ctx.rotate(kick() * 2);
     ctx.drawImage(im, -f[0], -f[1] - (a.pose === 'graze' || a.pose === 'root' ? 0 : -20 / k * r / 200));
     ctx.restore();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.lineWidth = Math.max(4, H * 0.01); ctx.strokeStyle = '#10151c'; ctx.stroke();
@@ -328,14 +353,18 @@ function deerSeason() {
     const S = ([px, py]) => [ox + a.dir * (px - im.naturalWidth / 2) * k, oy + py * k];
     ctx.save(); ctx.globalAlpha = 0.75; ctx.translate(ox, oy); ctx.scale(a.dir * k, k); ctx.drawImage(im, -im.naturalWidth / 2, 0); ctx.restore();
     const ang = rig.yaw * Math.PI / 180, COL = { gut: '#8aa050', liver: '#a07850', lungL: '#8fc8ff', lungR: '#8fc8ff', heart: '#ff8fa8' };
-    for (const name of Object.keys(COL)) for (const e of body.organs[name]) {
+    const ring = (p, r, col) => { ctx.beginPath(); ctx.arc(...S(p), r * rig.s * k, 0, Math.PI * 2); ctx.globalAlpha = 0.9; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; };
+    const head = huntHead(rifle, a.yd, kindOf().size);
+    if (rig.brain && (s.pose === 'down' || ['brain', 'skull', 'stunned', 'jaw'].includes(s.id))) { ring(rig.brain, head.skull, TONE.kill); if (s.pose !== 'down') ring(rig.brain, head.stun, C.warn); }
+    if (s.pose === 'down') ring(rig.chest, 4.5, TONE.kill);
+    else for (const name of Object.keys(COL)) for (const e of body.organs[name]) {
       const [cx, cy] = S(huntProject(rig, e.c, m));
       ctx.beginPath(); ctx.ellipse(cx, cy, Math.hypot(e.r[0] * Math.cos(ang), e.r[2] * Math.sin(ang)) * rig.s * k, e.r[1] * rig.s * k, 0, 0, Math.PI * 2);
       ctx.globalAlpha = 0.35; ctx.fillStyle = COL[name]; ctx.fill(); ctx.globalAlpha = 0.9; ctx.strokeStyle = COL[name]; ctx.lineWidth = 2; ctx.stroke();
     }
     ctx.globalAlpha = 0.8; ctx.strokeStyle = '#e8e8d8'; ctx.lineWidth = Math.max(2, 1.2 * rig.s * k);
     ctx.beginPath();
-    const line = body.spine.slice().reverse().map((p) => S(huntProject(rig, p, m))).concat(rig.neck.map(S));
+    const line = (s.pose === 'down' ? [] : body.spine.slice().reverse().map((p) => S(huntProject(rig, p, m)))).concat(rig.neck.map(S));
     line.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
     ctx.globalAlpha = 1;
     const cross = (p, r, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(p[0] - r, p[1]); ctx.lineTo(p[0] + r, p[1]); ctx.moveTo(p[0], p[1] - r); ctx.lineTo(p[0], p[1] + r); ctx.stroke(); };
@@ -363,7 +392,9 @@ function deerSeason() {
       if (Math.abs(f) >= 0.5) part.push(`${Math.abs(f).toFixed(1)}" ${f > 0 ? 'in front of' : 'behind'}`);
       out.push(part.length ? 'It hit ' + part.join(' and ') + ' the best spot (the green cross).' : 'Right on the best spot.');
     }
-    if (rig.shot === 'none') out.push(s.pose === 'run' ? 'A running animal is not a shot to take, except to finish one that is hurt.' : 'There is no good shot from behind. Wait for it to turn.');
+    if (['skull', 'stunned', 'jaw'].includes(s.id) && s.pose !== 'down') out.push('Green ring: a hit there kills. Yellow ring: it is only stunned. Outside it: a face wound, and it runs.');
+    if (s.pose === 'down') out.push('If one that is down still moves, shoot again. A wasted cartridge costs less than a lost animal.');
+    else if (rig.shot === 'none') out.push(s.pose === 'run' ? 'A running animal is not a shot to take, except to finish one that is hurt.' : 'There is no good shot from behind. Wait for it to turn.');
     else if (rig.shot === 'poor') out.push('Facing you, the way into the vitals is only a few inches wide. Better to wait.');
     else if (s.pose === 'quarter_to') out.push('Quartering toward you, the near shoulder covers the vitals. Better to wait for it to turn.');
     else if (s.pose === 'quarter_away') out.push('Quartering away: aim further back than usual, for the far shoulder.');
@@ -446,9 +477,9 @@ function deerSeason() {
       drawGlass(); drawHud(); drawNote();
     },
     debug: () => ({ phase, n, bg: bg.img, shots: shots.map((s) => ({ result: s.result, id: s.id, pose: s.pose, off: s.off, hit: s.hit, path: s.path, lead: s.lead })), log,
-      a: a && { species: a.species, legal: legal(), pose: a.pose, state: a.state, yd: a.yd, x: a.x, dir: a.dir, inch: inch(a.yd) } }),
+      a: a && { species: a.species, legal: legal(), pose: a.pose, state: a.state, alive: !!a.alive, pace: a.pace || 1, yd: a.yd, x: a.x, dir: a.dir, inch: inch(a.yd) } }),
     // tests: put this animal here, holding this pose; and where a sprite pixel is on screen now
-    _set(o) { huntLoad([o.species || a.species]); Object.assign(a, { species: o.species || a.species, yd: o.yd || a.yd, dir: o.dir || a.dir, x: W / 2, plan: [[o.pose, 999]], step: -1, state: 'calm', hist: [], prev: null }); a.pose = null; advance(); a.prev = null; },
+    _set(o) { huntLoad([o.species || a.species]); Object.assign(a, { species: o.species || a.species, yd: o.yd || a.yd, dir: o.dir || a.dir, x: W / 2, plan: [[o.pose, 999]], step: -1, state: 'calm', alive: false, pace: 1, hist: [], prev: null }); a.pose = null; advance(); a.prev = null; },
     _at(px, py) { const p = place(a.pose, a.x, a.hop); return [p.x + a.dir * (px - p.rig.c[0]) * p.k, p.top + py * p.k]; },
   };
 }

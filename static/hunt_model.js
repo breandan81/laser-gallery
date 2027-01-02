@@ -86,7 +86,7 @@ const HUNT_RIGS = {
     away: { yaw: 90, s: 9.4, c: [98, 284], neck: [[98, 225], [98, 160]], brain: [98, 140], nose: null, shot: 'none' },
     bedded: { yaw: 0, s: 9.2, c: [372, 314], neck: [[436, 300], [455, 235], [458, 165]], brain: [466, 147], nose: [545, 198], shot: 'fair' },
     run: { yaw: 0, s: 9.1, c: [455, 254], neck: [[519, 240], [532, 185], [540, 150]], brain: [555, 130], nose: [628, 178], shot: 'none' },
-    down: { s: 9.2, c: [420, 120] },
+    down: { yaw: 0, s: 9.2, c: [420, 120], neck: [[505, 168], [570, 165], [622, 155]], brain: [640, 142], nose: [705, 205], chest: [425, 137], shot: 'none' }, // on its side: chest = [x, y], for a second shot
   },
   hog: {
     broadside: { yaw: 0, s: 11.7, c: [380, 135], neck: [[438, 100], [500, 100]], brain: [538, 100], nose: [650, 215], shot: 'good' },
@@ -97,7 +97,7 @@ const HUNT_RIGS = {
     facing: { yaw: -90, s: 13.6, c: [132, 155], neck: [[132, 112], [132, 160]], brain: [132, 172], nose: [132, 388], shot: 'poor' },
     away: { yaw: 90, s: 13.5, c: [104, 167], neck: [], brain: null, nose: null, shot: 'none' },
     run: { yaw: 0, s: 11.4, c: [460, 112], neck: [[517, 78], [560, 74]], brain: [586, 72], nose: [695, 150], shot: 'none' },
-    down: { s: 11.5, c: [400, 140] },
+    down: { yaw: 0, s: 11.5, c: [400, 140], neck: [[500, 115], [585, 100]], brain: [610, 88], nose: [735, 210], chest: [425, 130], shot: 'none' },
   },
 };
 // The animals. body: whose anatomy; size: against that one (a 38" buck, a 33" boar); the other deer's
@@ -119,14 +119,14 @@ const HUNT_KINDS = {
     HUNT_RIGS[kind] = {};
     for (const [pose, [k, dx, dy]] of Object.entries(poses)) {
       const r = HUNT_RIGS.deer[pose], move = (p) => p && [p[0] * k + dx, p[1] * k + dy];
-      HUNT_RIGS[kind][pose] = Object.assign({}, r, { s: r.s * k, c: move(r.c) }, r.neck ? { neck: r.neck.map(move), brain: move(r.brain), nose: move(r.nose) } : {});
+      HUNT_RIGS[kind][pose] = Object.assign({}, r, { s: r.s * k, c: move(r.c) }, r.neck ? { neck: r.neck.map(move), brain: move(r.brain), nose: move(r.nose) } : {}, r.chest ? { chest: move(r.chest) } : {});
     }
   }
   const f = HUNT_RIGS.fallow.quarter_away; // (its head is carried further forward than the buck's)
   f.brain = [f.brain[0] + 14, f.brain[1]]; f.nose = [f.nose[0] + 14, f.nose[1]]; f.neck[2] = [f.neck[2][0] + 10, f.neck[2][1]];
 }
 const HUNT_POSE_NAMES = { broadside: 'broadside', alert: 'broadside, looking at you', walk: 'walking', graze: 'feeding', root: 'rooting',
-  quarter_away: 'quartering away', quarter_to: 'quartering toward you', facing: 'facing you', away: 'facing away', bedded: 'bedded', run: 'running' };
+  quarter_away: 'quartering away', quarter_to: 'quartering toward you', facing: 'facing you', away: 'facing away', bedded: 'bedded', run: 'running', down: 'on the ground' };
 
 const segDist = (p, a, b) => {
   let t = 0, dd = 0, d = 0;
@@ -157,8 +157,20 @@ function huntAim(species, pose) {
   return !rig || rig.shot === 'none' || rig.shot === 'poor' ? null : huntProject(rig, HUNT_BODY[species].aim, false);
 }
 
+// How far from the middle of the brain, in inches, a hit on the head still does it: into the brain;
+// through the skull beside it, which the shock makes a kill; the edge of the skull, which only stuns.
+// The last two go with the energy the bullet has left. Estimates, kept on the modest side.
+function huntHead(rifle, yd, size) {
+  const b = huntAt(rifle, yd), m = Math.min(1.1, b.energy / 2300) / size;
+  const brain = 1.5 + huntWound(b.v, size) * 0.3;
+  return { brain, skull: brain + 0.6 * m, stun: brain + 1.5 * m };
+}
+const huntWound = (v, size) => (0.5 + 0.9 * Math.max(0, Math.min(1, (v - 1500) / 1400))) / size; // radius of ruined tissue, inches
+
 const HUNT_TEXT = {
   brain: ['kill', 'Brain', 'Dropped in its tracks.'],
+  skull: ['kill', 'Skull, beside the brain', 'The shock dropped it on the spot. An inch or two further out and it is only stunned, or has a broken jaw.'],
+  stunned: ['injured', 'Stunned', 'Knocked down, not killed: it just missed the brain. Shoot again while it is down, or it gets up and runs.'],
   neckspine: ['kill', 'Neck, spine broken', 'Dropped in its tracks. A small target: a few inches off and it is only wounded.'],
   spine: ['kill', 'Spine', 'Dropped where it stood. High: another inch or two up is just back meat.'],
   heart: ['kill', 'Heart', 'Down within about 50 to 100 yards.'],
@@ -192,17 +204,31 @@ function huntJudge(species, pose, px, py, solid, mirror, rifle, yd) {
   const off = aim ? [(px - aim[0]) / rig.s * kind.size, (aim[1] - py) / rig.s * kind.size] : null; // inches toward the head(+) / up(+)
   const inches = {};
   const done = (id, more) => Object.assign({ result: HUNT_TEXT[id][0], id, title: HUNT_TEXT[id][1], note: HUNT_TEXT[id][2],
-    drops: ['brain', 'neckspine', 'spine', 'lumbar'].includes(id), inches, depth: 0, passed: false, off, v: b.v, energy: b.energy }, more);
+    drops: ['brain', 'skull', 'stunned', 'neckspine', 'spine', 'lumbar'].includes(id), inches, depth: 0, passed: false, off, v: b.v, energy: b.energy }, more);
   if (!solid) return done('miss');
-  const wound = (0.5 + 0.9 * Math.max(0, Math.min(1, (b.v - 1500) / 1400))) / kind.size, pen = rifle.pen / kind.size; // radius of ruined tissue, inches
-  const P = [px, py], s = rig.s;
+  const wound = huntWound(b.v, kind.size), pen = rifle.pen / kind.size;
+  const P = [px, py], s = rig.s, zone = huntHead(rifle, yd, kind.size);
+
+  if (pose === 'down') { // a second shot, at one lying on its side
+    const more = { note: 'A good follow-up shot: it was down, but still alive.' }, d = lineDist(P, rig.neck) / s;
+    const toBrain = Math.hypot(px - rig.brain[0], py - rig.brain[1]) / s;
+    if (toBrain <= zone.brain) return done('brain', more);
+    if (toBrain <= zone.skull) return done('skull', more);
+    if (d <= 0.9 + wound * 0.6) return done('neckspine', more);
+    if (d <= 2.2 + wound * 0.4) return done('neckvessels', more);
+    if (Math.hypot(px - rig.chest[0], py - rig.chest[1]) / s <= 4.5 + wound * 0.6) return done('lungs', more);
+    return done('flesh');
+  }
 
   // the head and neck: flat, placed by eye on each sprite
   const headFirst = rig.yaw < 80; // (from behind, the body is in the way)
   let head = null, spent = 0;
   if (rig.brain) {
     const dHead = segDist(P, rig.brain, rig.nose || rig.brain) / s;
-    if (Math.hypot(px - rig.brain[0], py - rig.brain[1]) / s <= 1.5 + wound * 0.3) head = 'brain';
+    const d = Math.hypot(px - rig.brain[0], py - rig.brain[1]) / s;
+    if (d <= zone.brain) head = 'brain';
+    else if (d <= zone.skull) head = 'skull';
+    else if (d <= zone.stun) head = 'stunned';
     else if (dHead <= body.headR) head = 'jaw';
   }
   if (!head && rig.neck.length) {
@@ -229,9 +255,9 @@ function huntJudge(species, pose, px, py, solid, mirror, rifle, yd) {
   const onBody = entry !== null;
   if (head && headFirst) {
     // the root of the neck runs into the chest: only a muscle or throat hit there carries on into it
-    const goesOn = onBody && (head === 'neck' || head === 'neckvessels' || (head === 'jaw' && rig.yaw < -60));
+    const goesOn = onBody && (head === 'neck' || head === 'neckvessels' || ((head === 'jaw' || head === 'stunned') && rig.yaw < -60));
     if (!goesOn) return done(head, { depth: 5, passed: head !== 'brain' });
-    spent = head === 'jaw' ? 12 : rig.yaw < -60 ? 0 : 3;
+    spent = head === 'jaw' || head === 'stunned' ? 12 : rig.yaw < -60 ? 0 : 3;
   }
   if (!onBody) {
     if (head) return done(head);
@@ -268,6 +294,7 @@ function huntJudge(species, pose, px, py, solid, mirror, rifle, yd) {
   if ((inches.heart || 0) >= 0.5) return done('heart', info);
   if ((inches.vessels || 0) >= 0.5) return done('vessels', info);
   if (L && R) return done('lungs', info);
+  if (head === 'stunned') return done('stunned', info);
   if (spinal === 'lumbar') return done('lumbar', info);
   if ((L || R) && liver) return done('liverlung', info);
   if (L || R) return done('onelung', info);
@@ -281,4 +308,4 @@ function huntJudge(species, pose, px, py, solid, mirror, rifle, yd) {
   return done('flesh', info);
 }
 
-if (typeof module !== 'undefined') module.exports = { HUNT_RIFLES, HUNT_KINDS, HUNT_BODY, HUNT_RIGS, HUNT_TEXT, huntTrajectory, huntAt, huntProject, huntAim, huntJudge };
+if (typeof module !== 'undefined') module.exports = { HUNT_RIFLES, HUNT_KINDS, HUNT_BODY, HUNT_RIGS, HUNT_TEXT, huntHead, huntTrajectory, huntAt, huntProject, huntAim, huntJudge };

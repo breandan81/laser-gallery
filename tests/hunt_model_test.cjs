@@ -50,5 +50,17 @@ check('a feeding buck\u2019s front leg is a leg, not an antler', m.huntJudge('de
 check('a doe has no antlers to clip', m.huntJudge('doe', 'broadside', G.doe.broadside.brain[0], 4, true, false, R['270'], 80).id !== 'antler');
 const o1 = m.huntAim('deer', 'broadside'), o2 = m.huntJudge('deer', 'broadside', o1[0] - 9.2 * 3, o1[1] - 9.2 * 2, true, false, R['270'], 80).off;
 check('3" back and 2" high is reported as that', near(o2[0], -3, 0.01) && near(o2[1], 2, 0.01), o2.map((v) => v.toFixed(2)).join());
+// the head, straight out from the brain toward the top of the skull... and down the face
+const headAt = (kind, d, rifle, yd) => { const g = G[kind].broadside, l = Math.hypot(g.nose[0] - g.brain[0], g.nose[1] - g.brain[1]); return m.huntJudge(kind, 'broadside', g.brain[0] + (g.nose[0] - g.brain[0]) / l * d * g.s, g.brain[1] + (g.nose[1] - g.brain[1]) / l * d * g.s, true, false, R[rifle], yd).id; };
+for (const kind of ['hog', 'deer']) {
+  const walk = [0, 2.2, 3, 6].map((d) => headAt(kind, d, '270', 80)).join();
+  check(`${kind}: brain, skull, stunned, then jaw going out from the brain`, walk === 'brain,skull,stunned,jaw', walk);
+}
+check('the .30-30 gives less room than the .270', headAt('hog', 2.4, '270', 80) === 'skull' && headAt('hog', 2.4, '3030', 80) === 'stunned' && headAt('hog', 3, '3030', 80) === 'jaw');
+check('and less again further off', m.huntHead(R['3030'], 200, 1).stun < m.huntHead(R['3030'], 50, 1).stun - 0.4);
+const downBad = [];
+for (const kind of Object.keys(K)) { const g = G[kind].down; for (const [n, q] of [['brain', g.brain], ['chest', g.chest], ['neck', g.neck[1]]]) if (m.huntJudge(kind, 'down', q[0], q[1], true, false, R['3030'], 150).result !== 'kill') downBad.push(kind + ' ' + n); }
+check('a follow-up in the head, neck or chest finishes any of them', !downBad.length, downBad.join());
+check('a follow-up in the hams does not', m.huntJudge('deer', 'down', 230, 120, true, false, R['270'], 80).result === 'injured');
 console.log(bad ? bad + ' failed' : 'all passed');
 process.exit(bad ? 1 : 0);

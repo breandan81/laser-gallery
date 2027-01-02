@@ -27,6 +27,9 @@ and spike bucks, fallow, axis and hogs, in good and bad positions; every shot is
 or kill from the anatomy along the bullet's path, with drop, flight time and penetration for a
 .30-30 or a .270 (`static/hunt_model.js`). On an antlerless hunt, spikes and bucks are to be let go.
 
+- **Head hits:** the brain, or the skull right beside it, kills; the edge of the skull only stuns, and the
+  animal gets up after a few seconds unless it is shot again; the jaw and snout are a wound. The sizes go
+  with the energy left (`huntHead` in `hunt_model.js`) and are estimates.
 - **Scope offset:** Sight in the scope, hold on the crosshair, shoot ten. The average gap is kept in
   the TV's browser and only applied in this game. Redo it if the gun, scope, laser or distance changes.
 - **Scale:** `HUNT.distIn` (gun to screen, 132 in) and `HUNT.screenIn` (picture width, 96 in) at the

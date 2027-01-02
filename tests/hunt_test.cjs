@@ -30,7 +30,7 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
       await page.evaluate((set, dx, dy) => { const d = scene.debug(), rig = HUNT_RIGS[d.a.species][d.a.pose], a = huntAim(d.a.species, d.a.pose) || rig.c, k = rig.s / HUNT_KINDS[d.a.species].size;
         const drop = huntAt(HUNT_RIFLES[huntPrefs.rifle], d.a.yd).path * d.a.inch, o = scene.aimOffset(), [x, y] = scene._at(a[0] + dx * k, a[1] - dy * k);
         shot(x - o.x * W, y + (set.noHold ? 0 : drop) - o.y * H, 0); }, set, dx || 0, dy || 0);
-      const s = await page.until((s) => s.phase === 'review', 9000);
+      const s = await page.until((s) => s.phase === 'review', 20000); // (after a miss it may stop, then walk off)
       if (name) { await sleep(100); await page.screenshot({ path: `${out}/hunt_${name}.png` }); }
       return s;
     };
@@ -139,9 +139,48 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
     check('a leg hit: injured, and it runs', s && s.shots[0].result === 'injured' && s.shots[0].id === 'leg', s && JSON.stringify(s.shots[0]));
     await sleep(120); await page.evaluate(() => { const r = HUNT_RIGS.deer.run, [x, y] = scene._at(...r.c); shot(x, y, 0); });
     s = await page.st();
-    check('a second shot at a runner needs lead', s.shots.length === 2 && s.shots[1].lead > 15, JSON.stringify(s.shots[1]));
+    check('a second shot at a runner needs lead', s.shots.length === 2 && s.shots[1].lead > 8, JSON.stringify(s.shots[1]));
     s = await page.until((s) => s.phase === 'review', 6000); await sleep(100);
     await page.screenshot({ path: out + '/hunt_two.png' });
+  };
+
+  const stun = async () => { // knocked down, not killed
+    const page = await open();
+    const at = (pose, name, dx) => page.evaluate((pose, name, dx) => { const d = scene.debug(), rig = HUNT_RIGS[d.a.species][pose], p = name === 'c' ? rig.c : rig[name];
+      const [x, y] = scene._at(p[0] + dx * rig.s, p[1]); shot(x, y + huntAt(HUNT_RIFLES[huntPrefs.rifle], d.a.yd).path * d.a.inch, 0); }, pose, name, dx);
+    const up = async (o) => { await page.hunt({ game: 'hog' }); await page.evaluate((o) => scene._set(o), Object.assign({ species: 'hog', pose: 'broadside', yd: 70, dir: 1 }, o)); await page.waitForFunction(() => huntLoaded()); await sleep(250); };
+    await up(); await at('broadside', 'brain', 3);
+    let s = await page.until((s) => s.a.state === 'down', 2000);
+    check('a .270 at the edge of the skull knocks a hog down, alive', s && s.a.alive && s.shots[0].id === 'stunned', s && JSON.stringify(s.shots[0]));
+    await sleep(900); await page.screenshot({ path: out + '/hunt_stunned.png' });
+    await at('down', 'chest', 0);
+    s = await page.until((s) => s.phase === 'review', 5000); await sleep(100);
+    await page.screenshot({ path: out + '/hunt_followup.png' });
+    check('a follow-up in the chest finishes it', s && s.shots.length === 2 && s.log[0].result === 'kill' && s.log[0].first === 'injured', s && JSON.stringify(s.log));
+    await up({ dir: -1 }); await at('broadside', 'brain', 3); await page.until((s) => s.a.alive, 2000);
+    s = await page.until((s) => s.a.state === 'run', 8000);
+    check('left alone, it gets up and runs', s && s.a.pose === 'run' && s.a.pace < 1);
+    s = await page.until((s) => s.phase === 'review', 8000); await sleep(100);
+    await page.screenshot({ path: out + '/hunt_gotup.png' });
+    check('and counts as injured', s && s.log[0].result === 'injured');
+  };
+  const dropped = async () => {
+    const page = await open();
+    await page.hunt({ game: 'hog' });
+    let s = await page.evaluate(() => { scene._set({ species: 'hog', pose: 'broadside', yd: 70, dir: 1 }); return 1; });
+    await page.waitForFunction(() => huntLoaded()); await sleep(250);
+    const hit = (f) => page.evaluate((f) => { const d = scene.debug(), rig = HUNT_RIGS.hog[d.a.pose], p = f === 'skull' ? [rig.brain[0] + 2.2 * rig.s, rig.brain[1]] : f === 'lumbar' ? huntProject(rig, [-16, 5.6, 0], false) : rig.chest;
+      const [x, y] = scene._at(...p); shot(x, y + huntAt(HUNT_RIFLES['270'], d.a.yd).path * d.a.inch, 0); }, f);
+    await hit('skull');
+    s = await page.until((s) => s.phase === 'review', 5000);
+    check('beside the brain: dead where it stood', s && s.shots[0].id === 'skull' && s.log[0].result === 'kill', s && JSON.stringify(s.shots[0]));
+    await page.evaluate(() => { buttonsOf(scene)[0].action(); scene._set({ species: 'hog', pose: 'broadside', yd: 70, dir: 1 }); }); await sleep(250);
+    await hit('lumbar');
+    s = await page.until((s) => s.a.state === 'down', 2000);
+    check('a broken back: down but alive', s && s.a.alive && s.shots[0].id === 'lumbar', s && JSON.stringify(s.shots[0]));
+    await sleep(400); await hit('chest');
+    s = await page.until((s) => s.phase === 'review', 5000);
+    check('and it can be finished', s && s.log[1].result === 'kill');
   };
 
   const whole = async () => { // ten animals, start to results
@@ -159,7 +198,7 @@ const check = (name, ok, info) => { results.push(!!ok); console.log((ok ? 'ok   
     check('ten animals, then the results', s && s.log.length === 10 && s.log.every((l) => (l.legal ? l.result === 'kill' : l.result === 'pass')), s && s.log.map((l) => l.species + ':' + l.result).join(' '));
   };
 
-  await Promise.all([sight(), shots(), kinds(), letgo(), looks(), whole()]);
+  await Promise.all([sight(), shots(), kinds(), letgo(), looks(), stun(), dropped(), whole()]);
   check('no page errors', !errors.length, errors.slice(0, 5).join(' | '));
   await browser.close();
   console.log(results.every(Boolean) ? 'all passed' : results.filter((r) => !r).length + ' failed');
